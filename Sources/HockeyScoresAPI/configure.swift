@@ -20,10 +20,14 @@ public func configure(_ app: Application) async throws {
 
     app.migrations.add(CreateTodo())
     app.migrations.add(CreateGame())
+    app.migrations.add(CreateTeam())
 
     app.views.use(.leaf)
 
     // register routes
     try routes(app)
+
+    // v1 API for the iOS app: SportsEngine scores + Follow The Puck news, live polling, APNs
+    try configureV1(app)
 }
 

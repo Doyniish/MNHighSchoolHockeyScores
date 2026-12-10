@@ -1,0 +1,79 @@
+# MN Hockey (iOS)
+
+A SwiftUI app for Minnesota high school boys hockey: live scores, box scores, standings, team pages,
+news, favorite teams, goal alerts, and Live Activities on the Lock Screen and Dynamic Island.
+
+It talks to the Vapor server in this repo (`/v1` API), which gets its data from:
+
+- **SportsEngine (legacy.hockey)**: scores, schedules, box scores, standings. This is the official MSHSL stats platform.
+- **Follow The Puck**: news (public WordPress API, always linking back to the article) and team section/class/conference.
+
+## Run it in the Simulator
+
+```bash
+# 1. Start the server (from the repo root). Postgres isn't needed for /v1.
+swift build && .build/debug/HockeyScoresAPI serve
+
+# 2. Generate the Xcode project (needs: brew install xcodegen)
+cd iOS && xcodegen generate
+
+# 3. Open it and run the "MNHockey" scheme on an iPhone simulator
+open MNHockey.xcodeproj
+```
+
+The scheme sets `API_BASE_URL=http://127.0.0.1:8080`. On a real device, enter your Mac's LAN
+address (or your deployed server) in the app under **Settings → Server**.
+
+> Repo lives in iCloud-synced `~/Documents`? iCloud can evict files in `.build/` and break SwiftPM
+> builds. Move the repo somewhere like `~/Developer`, or build with
+> `swift build --scratch-path ~/Library/Caches/MNHockeyBuild`.
+
+## Run it on your iPhone
+
+1. In Xcode → target **MNHockey** → Signing & Capabilities: choose your Team. Do the same for **MNHockeyWidgets**.
+   (Or set `DEVELOPMENT_TEAM` in `project.yml` and re-run `xcodegen generate`.)
+2. Change the bundle IDs in `project.yml` (`com.mnhshockey.app` / `.widgets`) to ones you own.
+3. Push Notifications is already in `MNHockey.entitlements`. Xcode registers the App ID capability when you sign.
+
+## Turn on live pushes (Live Activity updates and goal alerts)
+
+Without APNs credentials, the server logs what it *would* send (`[push:dry-run] …`). To send for real:
+
+1. developer.apple.com → Keys → create a key with **Apple Push Notifications service (APNs)**. Download the `.p8`.
+2. Start the server with:
+
+```bash
+export APNS_KEY_ID=ABC123DEFG          # the key's ID
+export APNS_TEAM_ID=XYZ987TEAM          # your Apple Developer team ID
+export APNS_TOPIC=com.mnhshockey.app    # the app's bundle ID
+export APNS_PRIVATE_KEY_PATH=/path/to/AuthKey_ABC123DEFG.p8
+export APNS_ENV=development             # "production" for TestFlight/App Store builds
+```
+
+How live updates flow:
+
+- **Follow Live** on a game starts a Live Activity. The app sends its push token to `POST /v1/live-activities`.
+- **Following a team** registers the device (`POST /v1/devices`) with its push-to-start token (iOS 17.2+).
+  When that team's game goes live, the server *starts* a Live Activity on the device automatically.
+- The server's `LivePoller` checks SportsEngine every 30s while games are on. It only fetches box scores
+  for games someone follows. When the score or clock changes, it sends updates. It ends the activity at the
+  final horn, and it sends goal and final alerts to followers.
+
+## Debug launch arguments (Debug builds only)
+
+```bash
+xcrun simctl launch booted com.mnhshockey.app -debugTab standings
+xcrun simctl launch booted com.mnhshockey.app -debugOpenGame 45925988
+xcrun simctl launch booted com.mnhshockey.app -debugOpenTeam 9515810
+xcrun simctl launch booted com.mnhshockey.app -debugFollowGame 45925988   # starts a Live Activity
+```
+
+## New season checklist
+
+SportsEngine creates new IDs every season. Set these env vars on the server (the defaults are for 2026-27):
+
+| Variable | 2026-27 value | Where to find it |
+|---|---|---|
+| `SE_LEAGUE_INSTANCE` | `230869` | legacy.hockey → Game Schedule URL |
+| `SE_SUBSEASON` | `963021` | same URL, `?subseason=` |
+| `SE_STANDINGS_PAGE` | `9515473` | legacy.hockey → Standings URL |

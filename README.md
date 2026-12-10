@@ -101,6 +101,29 @@ GET /scores/teams?names=Team1,Team2,Team3
 ```
 Returns today's games for the specified teams.
 
+## v1 API & iOS app
+
+The `/v1` API powers the native iOS app in [`iOS/`](iOS/README.md). It's a Pucks-style app with live scores,
+box scores, standings, team pages, news, favorites, goal alerts and Live Activities. The v1 API keeps its data
+in memory and doesn't need Postgres.
+
+| Endpoint | Description |
+|---|---|
+| `GET /v1/scoreboard?date=YYYY-MM-DD` | Games for a day (Central time), live first |
+| `GET /v1/games/:id` | Box score: periods, shots, power plays, goals, penalties, skaters, goalies |
+| `GET /v1/standings` | Conference standings |
+| `GET /v1/teams` | Minnesota teams with section, class, conference, logo (`?all=true` adds out-of-state) |
+| `GET /v1/teams/:id` | Team info, season schedule, related news |
+| `GET /v1/news?team=&limit=&page=` | Follow The Puck articles |
+| `POST /v1/devices` | Register push tokens and favorite teams |
+| `POST/DELETE /v1/live-activities` | Register a Live Activity push token for a game |
+
+Scores and stats come from SportsEngine (legacy.hockey). News and team metadata come from
+[Follow The Puck](https://followthepuck.com) through its public WordPress API and team directory.
+Season IDs and APNs settings are environment variables; see [`iOS/README.md`](iOS/README.md).
+
+Parser tests (no DB needed): `swift test --filter V1ParserTests`
+
 ## Response Format
 
 ```json

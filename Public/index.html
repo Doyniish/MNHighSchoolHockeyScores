@@ -2,20 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hockey Scores">
+  <meta name="theme-color" content="#0b0b0d">
   <title>Hockey Scores</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%230b0b0d' width='180' height='180'/><circle cx='90' cy='90' r='50' fill='%230a84ff'/></svg>">
 </head>
 <body>
   <header class="app-header">
-    <div class="title">Hockey Scores</div>
+    <div class="title">🏒 Hockey Scores</div>
     <div class="controls">
       <button id="prevDay" aria-label="Previous Day">◀</button>
       <input type="date" id="datePicker" />
       <button id="nextDay" aria-label="Next Day">▶</button>
       <div class="spacer"></div>
-      <input type="text" id="teamSearch" placeholder="Search team…" />
-      <button id="addTeam">Add</button>
+      <input type="text" id="teamSearch" placeholder="Search team…" aria-label="Search teams"/>
+      <button id="addTeam" aria-label="Add team">+</button>
     </div>
     <div id="activeTeams" class="chips"></div>
   </header>
@@ -26,8 +31,8 @@
   </main>
 
   <footer class="app-footer">
-    <span id="liveIndicator" class="live hidden">LIVE</span>
-    <span class="muted">Auto-refreshing every 60s</span>
+    <span id="liveIndicator" class="live hidden">● LIVE</span>
+    <span class="muted">Auto-refreshing • April 9</span>
   </footer>
 
   <script src="app.js" defer></script>

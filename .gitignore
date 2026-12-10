@@ -60,3 +60,12 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Device registrations / push tokens written by the v1 API (DEVICE_STORE_PATH)
+Storage/
+
+# iOS project is generated from iOS/project.yml — run `xcodegen generate` in iOS/
+iOS/MNHockey.xcodeproj/
+
+# APNs auth keys — never commit
+*.p8

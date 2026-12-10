@@ -25,6 +25,7 @@ func routes(_ app: Application) throws {
     try app.register(collection: TodoController())
     try app.register(collection: StatsController())
     try app.register(collection: AIController())
+    try app.register(collection: TeamController())
     
     // Extended scores filtering endpoints
     app.get("scores", "filter") { req async throws -> [ScoreItem] in

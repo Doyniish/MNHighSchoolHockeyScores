@@ -79,7 +79,8 @@ enum Entrypoint {
             @Sendable
             func fetchAndSaveScoresFromAllSources(for date: Date, on db: any Database) async throws -> [ScoreItem] {
                 var allItems: [ScoreItem] = []
-                let legacyHockeyURL = "https://www.legacy.hockey/schedule/day/league_instance/224377?subseason=948428"
+                // Current season, from SE_* env vars (see SportsEngineConfig)
+                let legacyHockeyURL = SportsEngineConfig.fromEnvironment().scheduleURL(for: .today())
                 let mnHockeyHubURL = "https://stats.mnhockeyhub.com/schedule/day/league_instance/226701?subseason=954110"
 
                 // Fetch from legacy.hockey
@@ -173,7 +174,7 @@ enum Entrypoint {
                 let needle = nameParam.lowercased()
                 guard !needle.isEmpty else { return [] }
 
-                let scoresURL = URI(string: "https://www.legacy.hockey/schedule/day/league_instance/224377?subseason=948428")
+                let scoresURL = URI(string: SportsEngineConfig.fromEnvironment().scheduleURL(for: .today()))
                 let response = try await req.client.get(scoresURL)
                 guard response.status == .ok, var body = response.body else { return [] }
                 let bytes = body.readBytes(length: body.readableBytes) ?? []
@@ -192,7 +193,7 @@ enum Entrypoint {
                 let needles = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
                 guard !needles.isEmpty else { return [] }
 
-                let scoresURL = URI(string: "https://www.legacy.hockey/schedule/day/league_instance/224377?subseason=948428")
+                let scoresURL = URI(string: SportsEngineConfig.fromEnvironment().scheduleURL(for: .today()))
                 let response = try await req.client.get(scoresURL)
                 guard response.status == .ok, var body = response.body else { return [] }
                 let bytes = body.readBytes(length: body.readableBytes) ?? []
@@ -206,7 +207,7 @@ enum Entrypoint {
             }
 
             // Fetch today's hockey scores from legacy.hockey before starting the server
-            let scoresURL = URI(string: "https://www.legacy.hockey/schedule/day/league_instance/224377?subseason=948428")
+            let scoresURL = URI(string: SportsEngineConfig.fromEnvironment().scheduleURL(for: .today()))
             do {
                 let response = try await app.client.get(scoresURL)
                 if response.status == .ok, var body = response.body {
