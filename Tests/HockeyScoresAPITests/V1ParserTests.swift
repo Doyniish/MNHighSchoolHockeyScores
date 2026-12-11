@@ -105,6 +105,78 @@ struct V1ParserTests {
         #expect(edina.slug == "edina")
     }
 
+    @Test("News sources: LPH is filtered to boys HS categories; ids are namespaced per source")
+    func newsSources() throws {
+        let lph = WordPressNewsSource.letsPlayHockey
+        let url = lph.postsURL(search: "Warroad", perPage: 10, page: 2)
+        #expect(url.hasPrefix("https://letsplayhockey.com/wp-json/wp/v2/posts?per_page=10&page=2"))
+        #expect(url.contains("&categories=27,674,369,368,670,671,419,416,255"))
+        #expect(url.hasSuffix("&search=Warroad"))
+        #expect(!WordPressNewsSource.followThePuck.postsURL(search: nil, perPage: 5, page: 1).contains("categories="))
+
+        let json = """
+        [{"id":12846,"date_gmt":"2026-12-11T17:48:03","link":"https://letsplayhockey.com/x/",
+          "title":{"rendered":"Saturday&#8217;s slate"},"excerpt":{"rendered":"<p>Big &amp; bold</p>"},
+          "_embedded":{"wp:featuredmedia":[{"source_url":"https://letsplayhockey.com/a.jpg"}],
+                       "wp:term":[[{"name":"Boys HS Hockey Recap"}],[]]}}]
+        """
+        let a = try #require(try lph.decode(Data(json.utf8)).first)
+        #expect(a.id == "lph-12846" && a.sourceId == "lph" && a.source == "Let's Play Hockey")
+        #expect(a.title == "Saturday\u{2019}s slate")
+        #expect(a.excerpt == "Big & bold")
+        #expect(a.imageURL == "https://letsplayhockey.com/a.jpg")
+        #expect(a.categories == ["Boys HS Hockey Recap"])
+    }
+
+    @Test("RSS source: discovers the advertised feed and parses items, images, dates, ids")
+    func rssSource() throws {
+        let source = RSSNewsSource.legacyHockey
+        // Synthetic pages (not copied from the site) in the shape SportsEngine publishes.
+        let home = """
+        <html><head>
+        <link href="/news_rss_feed?tags=111,222" rel="alternate" title="News" type="application/rss+xml" />
+        </head><body></body></html>
+        """
+        #expect(try source.discoverFeedURL(homepageHTML: home) == "https://www.legacy.hockey/news_rss_feed?tags=111,222")
+        #expect(try source.discoverFeedURL(homepageHTML: "<html><head></head></html>") == nil)
+
+        let rss = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>News</title>
+          <item>
+            <title>Sample Team &amp; Friends win opener</title>
+            <link>https://www.legacy.hockey/news_article/show/1000001</link>
+            <guid>https://www.legacy.hockey/news_article/show/1000001</guid>
+            <description>&lt;p&gt;&lt;img src="/images/sample.jpg"&gt;A sample recap paragraph.&lt;/p&gt;</description>
+            <pubDate>Thu, 10 Dec 2026 22:15:00 -0600</pubDate>
+            <category>Recaps</category>
+          </item>
+          <item>
+            <title>Second sample story</title>
+            <link>https://example.com/other-story</link>
+            <description>No image here.</description>
+            <enclosure url="https://cdn.example.com/photo.png" type="image/png" length="1" />
+            <pubDate>Wed, 9 Dec 2026 08:00:00 +0000</pubDate>
+          </item>
+          <item><title>Missing link is skipped</title></item>
+        </channel></rss>
+        """
+        let items = try source.parse(rss)
+        #expect(items.count == 2)
+        let a = items[0]
+        #expect(a.id == "legacy-1000001" && a.sourceId == "legacy" && a.source == "Legacy Hockey")
+        #expect(a.title == "Sample Team & Friends win opener")
+        #expect(a.excerpt == "A sample recap paragraph.")
+        #expect(a.imageURL == "https://www.legacy.hockey/images/sample.jpg")
+        #expect(a.categories == ["Recaps"])
+        #expect(a.publishedAt == ISO8601DateFormatter().date(from: "2026-12-11T04:15:00Z"))
+        #expect(items[1].imageURL == "https://cdn.example.com/photo.png")
+        // Non-SportsEngine links get a stable hashed id.
+        #expect(items[1].id == (try source.parse(rss))[1].id)
+        #expect(RSSNewsSource.matches(a, search: "sample team"))
+        #expect(!RSSNewsSource.matches(a, search: "Warroad"))
+    }
+
     @Test("Name normalization and abbreviations")
     func naming() {
         #expect(FollowThePuck.normalize("St. Thomas Academy") == FollowThePuck.normalize("Saint Thomas Academy"))

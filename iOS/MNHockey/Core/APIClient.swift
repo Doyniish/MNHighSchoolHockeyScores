@@ -54,9 +54,11 @@ struct APIClient: Sendable {
         try await get("v1/teams/\(id)")
     }
 
-    func news(team: String? = nil, limit: Int = 20, page: Int = 1) async throws -> [NewsArticle] {
+    /// `limit` is per source; the server merges sources newest-first.
+    func news(team: String? = nil, source: String? = nil, limit: Int = 20, page: Int = 1) async throws -> [NewsArticle] {
         var q = ["limit": "\(limit)", "page": "\(page)"]
         if let team { q["team"] = team }
+        if let source { q["source"] = source }
         return try await get("v1/news", query: q)
     }
 

@@ -6,7 +6,15 @@ news, favorite teams, goal alerts, and Live Activities on the Lock Screen and Dy
 It talks to the Vapor server in this repo (`/v1` API), which gets its data from:
 
 - **SportsEngine (legacy.hockey)**: scores, schedules, box scores, standings. This is the official MSHSL stats platform.
-- **Follow The Puck**: news (public WordPress API, always linking back to the article) and team section/class/conference.
+- **Follow The Puck**: news and team section/class/conference.
+- **Let's Play Hockey**: news, filtered to its boys high school categories (it also covers the Wild, PWHL, college and youth).
+
+- **Legacy Hockey**: news from the RSS feed its homepage advertises. Its robots.txt allows general clients with
+  `use=reference` but blocks AI agents, so the app only shows headlines and short excerpts that link back.
+
+FTP and LPH are read through their public WordPress APIs; every article links back to the publisher.
+To add another site, add a `WordPressNewsSource` (`NewsSources.swift`) or `RSSNewsSource` (`RSSNewsSource.swift`)
+to `NewsSource.all`, and a case to `NewsSourceFilter` in the app.
 
 ## Run it in the Simulator
 

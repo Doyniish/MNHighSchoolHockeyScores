@@ -156,14 +156,15 @@ struct TeamDetail: Codable, Sendable {
 }
 
 struct NewsArticle: Codable, Hashable, Identifiable, Sendable {
-    let id: Int
+    let id: String              // "<sourceId>-<post id>"
     let title: String
     let excerpt: String
     let url: String
     let imageURL: String?
     let publishedAt: Date
     let categories: [String]
-    let source: String
+    let source: String          // "Follow The Puck", "Let's Play Hockey"
+    let sourceId: String        // "ftp", "lph"
 }
 
 struct DeviceRegistration: Codable, Sendable {

@@ -114,12 +114,14 @@ in memory and doesn't need Postgres.
 | `GET /v1/standings` | Conference standings |
 | `GET /v1/teams` | Minnesota teams with section, class, conference, logo (`?all=true` adds out-of-state) |
 | `GET /v1/teams/:id` | Team info, season schedule, related news |
-| `GET /v1/news?team=&limit=&page=` | Follow The Puck articles |
+| `GET /v1/news?team=&source=&limit=&page=` | Follow The Puck + Let's Play Hockey (boys HS) + Legacy Hockey articles, newest first; `source=ftp\|lph\|legacy`, `limit` is per source |
+| `GET /v1/news/sources` | Available news sources |
 | `POST /v1/devices` | Register push tokens and favorite teams |
 | `POST/DELETE /v1/live-activities` | Register a Live Activity push token for a game |
 
-Scores and stats come from SportsEngine (legacy.hockey). News and team metadata come from
-[Follow The Puck](https://followthepuck.com) through its public WordPress API and team directory.
+Scores and stats come from SportsEngine (legacy.hockey). News comes from the public WordPress APIs of
+[Follow The Puck](https://followthepuck.com) and [Let's Play Hockey](https://letsplayhockey.com) (filtered to boys
+high school categories), plus [Legacy Hockey](https://www.legacy.hockey)'s RSS news feed. Team section, class and conference come from Follow The Puck's team directory.
 Season IDs and APNs settings are environment variables; see [`iOS/README.md`](iOS/README.md).
 
 Parser tests (no DB needed): `swift test --filter V1ParserTests`

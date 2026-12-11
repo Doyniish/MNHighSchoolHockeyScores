@@ -117,13 +117,67 @@ actor HockeyDataService {
         return TeamDetail(info: teamInfo(entry), schedule: schedule, news: news)
     }
 
-    func news(search: String? = nil, limit: Int = 20, page: Int = 1) async throws -> [NewsArticle] {
+    /// News merged from every source (or one, via `sourceId`), newest first.
+    ///
+    /// Each page takes `limit` posts from each source and merges them, so pages are ordered
+    /// within themselves; a source that's down is skipped rather than failing the whole feed.
+    func news(search: String? = nil, limit: Int = 20, page: Int = 1, sourceId: String? = nil) async throws -> [NewsArticle] {
         let perPage = max(1, min(limit, 50))
-        let key = "news:\(search ?? ""):\(perPage):\(page)"
-        return try await cached(key, ttl: 10 * 60) {
-            let data = try await self.fetchData(FollowThePuck.newsURL(search: search, perPage: perPage, page: page))
-            return try FollowThePuck.decodeNews(data)
+        let sources = NewsSource.all.filter { sourceId == nil || $0.id == sourceId }
+        guard !sources.isEmpty else { throw Abort(.badRequest, reason: "Unknown news source \(sourceId ?? "")") }
+
+        var merged: [NewsArticle] = []
+        var failures: [any Error] = []
+        await withTaskGroup(of: Result<[NewsArticle], any Error>.self) { group in
+            for source in sources {
+                group.addTask {
+                    do {
+                        switch source {
+                        case .wordpress(let wp):
+                            let key = "news:\(wp.id):\(search ?? ""):\(perPage):\(page)"
+                            return .success(try await self.cached(key, ttl: 10 * 60) {
+                                try wp.decode(try await self.fetchData(wp.postsURL(search: search, perPage: perPage, page: page)))
+                            })
+                        case .rss(let rss):
+                            return .success(try await self.rssArticles(rss, search: search, perPage: perPage, page: page))
+                        }
+                    } catch {
+                        return .failure(error)
+                    }
+                }
+            }
+            for await result in group {
+                switch result {
+                case .success(let items): merged += items
+                case .failure(let error): failures.append(error)
+                }
+            }
         }
+        // WordPress returns 400 for a page past the end; treat "every source failed" as an error only on page 1.
+        if merged.isEmpty, let first = failures.first, page == 1 { throw first }
+        for f in failures { logger.warning("News source failed: \(f)") }
+        merged.sort { $0.publishedAt > $1.publishedAt }
+        return merged
+    }
+
+    static let newsSources: [NewsSourceInfo] = NewsSource.all.map {
+        NewsSourceInfo(id: $0.id, name: $0.name, url: $0.baseURL)
+    }
+
+    /// An RSS feed is one fixed list, so we fetch it once (cached), then search and page locally.
+    private func rssArticles(_ source: RSSNewsSource, search: String?, perPage: Int, page: Int) async throws -> [NewsArticle] {
+        let all: [NewsArticle] = try await cached("rss:\(source.id)", ttl: 15 * 60) {
+            // The homepage advertises the feed URL; re-discover it daily since it changes with the season.
+            let feedURL: String = try await self.cached("rssFeedURL:\(source.id)", ttl: 24 * 3600) {
+                guard let url = try source.discoverFeedURL(homepageHTML: try await self.fetch(source.baseURL + "/")) else {
+                    throw Abort(.badGateway, reason: "\(source.name) doesn't advertise an RSS feed")
+                }
+                return url
+            }
+            return try source.parse(try await self.fetch(feedURL))
+        }
+        let filtered = search.map { s in all.filter { RSSNewsSource.matches($0, search: s) } } ?? all
+        return Array(filtered.sorted { $0.publishedAt > $1.publishedAt }.dropFirst((page - 1) * perPage).prefix(perPage))
     }
 
     /// Raw box score access for the live poller (shares the cache).

@@ -40,7 +40,7 @@ struct SettingsView: View {
 
                 Section("Sources") {
                     LabeledContent("Scores & stats", value: "SportsEngine (MSHSL)")
-                    LabeledContent("News", value: "Follow The Puck")
+                    LabeledContent("News", value: "Follow The Puck, Let's Play Hockey, Legacy Hockey")
                 }
             }
             .navigationTitle("Settings")

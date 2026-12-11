@@ -159,14 +159,34 @@ struct TeamDetail: Content, Sendable {
 }
 
 struct NewsArticle: Content, Sendable {
-    let id: Int
+    let id: String                // "<sourceId>-<post id>", unique across sources
     let title: String
     let excerpt: String
     let url: String
     let imageURL: String?
     let publishedAt: Date
     let categories: [String]
-    let source: String            // "Follow The Puck"
+    let source: String            // display name: "Follow The Puck", "Let's Play Hockey"
+    let sourceId: String          // "ftp", "lph"
+
+    init(id: Int, title: String, excerpt: String, url: String, imageURL: String?, publishedAt: Date,
+         categories: [String], source: String, sourceId: String) {
+        self.id = "\(sourceId)-\(id)"
+        self.title = title
+        self.excerpt = excerpt
+        self.url = url
+        self.imageURL = imageURL
+        self.publishedAt = publishedAt
+        self.categories = categories
+        self.source = source
+        self.sourceId = sourceId
+    }
+}
+
+struct NewsSourceInfo: Content, Sendable {
+    let id: String
+    let name: String
+    let url: String
 }
 
 // MARK: - Live Activity payloads (shared with the iOS widget extension)

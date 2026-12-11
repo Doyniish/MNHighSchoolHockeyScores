@@ -7,7 +7,9 @@ import Vapor
 ///   GET    /v1/standings                     conference standings
 ///   GET    /v1/teams                         team directory (section/class/conference/logo)
 ///   GET    /v1/teams/:id                     team info + season schedule + news
-///   GET    /v1/news?team=&limit=&page=       Follow The Puck articles
+///   GET    /v1/news?team=&source=&limit=&page=  Follow The Puck + Let's Play Hockey + Legacy Hockey, newest first
+///                                            (limit is per source; source=ftp|lph|legacy narrows it)
+///   GET    /v1/news/sources                  available news sources
 ///   POST   /v1/devices                       register push tokens + favorite teams
 ///   DELETE /v1/devices/:installationId
 ///   POST   /v1/live-activities               register a Live Activity push token for a game
@@ -53,8 +55,13 @@ struct V1Controller: RouteCollection {
             let team = req.query[String.self, at: "team"]
             let limit = req.query[Int.self, at: "limit"] ?? 20
             let page = max(1, req.query[Int.self, at: "page"] ?? 1)
-            return try await req.application.hockeyData.news(search: team, limit: limit, page: page)
+            let source = req.query[String.self, at: "source"].flatMap { $0.isEmpty || $0 == "all" ? nil : $0 }
+            return try await req.application.hockeyData.news(search: team, limit: limit, page: page, sourceId: source)
                 .encodeResponse(for: req).cacheControl(maxAge: 300)
+        }
+
+        v1.get("news", "sources") { req async throws -> [NewsSourceInfo] in
+            HockeyDataService.newsSources
         }
 
         v1.post("devices") { req async throws -> HTTPStatus in
