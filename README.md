@@ -126,6 +126,68 @@ Season IDs and APNs settings are environment variables; see [`iOS/README.md`](iO
 
 Parser tests (no DB needed): `swift test --filter V1ParserTests`
 
+## Deploying to Fly.io
+
+The `/v1` API (what the iOS app uses) runs as **one always-on machine** with a small volume for
+device registrations. It doesn't need Postgres. Config lives in [fly.toml](fly.toml); the image is
+built from the [Dockerfile](Dockerfile).
+
+Why one machine: the live poller sends goal alerts and Live Activity updates, and all caches are
+in memory. A second machine would send every push twice and double requests to source sites.
+
+### First deploy
+
+```bash
+brew install flyctl
+fly auth signup            # or: fly auth login
+
+# Creates the app from fly.toml without deploying. If "mnhockey-api" is taken, pick another
+# name and update it in fly.toml *and* iOS/project.yml (API_BASE_URL for Release).
+fly launch --no-deploy --copy-config --name mnhockey-api
+
+# 1 GB volume in Chicago for Storage/devices.json
+fly volumes create mnhockey_data --region ord --size 1
+
+fly deploy --ha=false      # --ha=false: exactly one machine
+fly scale count 1          # make sure it stays at one
+```
+
+Check it: `curl https://mnhockey-api.fly.dev/v1/news/sources`, and `fly logs` to watch it run.
+
+### Push notifications (APNs)
+
+Without these the server runs fine but only logs the pushes it would send.
+Create a key under Apple Developer → Keys (enable APNs), then:
+
+```bash
+fly secrets set \
+  APNS_KEY_ID=XXXXXXXXXX \
+  APNS_TEAM_ID=YYYYYYYYYY \
+  APNS_TOPIC=com.mnhshockey.app \
+  APNS_ENV=production \
+  APNS_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
+```
+
+Use `APNS_ENV=production` for TestFlight and App Store builds, and `development` for builds you
+run from Xcode. Never commit the `.p8` file (it's in `.gitignore` and `.dockerignore`).
+
+### Later deploys
+
+```bash
+fly deploy --ha=false
+```
+
+New season: set the SportsEngine IDs as env vars instead of changing code, e.g.
+`fly secrets set SE_LEAGUE_INSTANCE=... SE_SUBSEASON=... SE_STANDINGS_PAGE=... SE_SEASON_START_YEAR=...`
+(see `iOS/README.md` for how to find them).
+
+### Notes
+
+- The older `/scores` endpoints use Postgres and return errors on Fly unless you also attach a
+  database (`fly postgres create`). The iOS app doesn't use them.
+- Release builds of the iOS app use `https://mnhockey-api.fly.dev`; Debug builds use your local
+  server at `http://127.0.0.1:8080`.
+
 ## Response Format
 
 ```json

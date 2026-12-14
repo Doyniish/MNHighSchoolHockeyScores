@@ -33,6 +33,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+      # Server the app talks to (read from Info.plist key APIBaseURL).
+      # Release must match the Fly app name in fly.toml.
+      configs:
+        Debug:
+          API_BASE_URL: "http://127.0.0.1:8080"
+        Release:
+          API_BASE_URL: "https://mnhockey-api.fly.dev"
     dependencies:
       - target: MNHockeyWidgets
         embed: true

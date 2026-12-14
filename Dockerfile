@@ -1,7 +1,7 @@
 # ================================
 # Build image
 # ================================
-FROM swift:6.1-noble AS build
+FROM swift:6.2-noble AS build
 
 # Install OS updates
 RUN export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true \
@@ -49,6 +49,12 @@ RUN cp "/usr/libexec/swift/linux/swift-backtrace-static" ./
 RUN [ -d /build/Public ] && { mv /build/Public ./Public && chmod -R a-w ./Public; } || true
 RUN [ -d /build/Resources ] && { mv /build/Resources ./Resources && chmod -R a-w ./Resources; } || true
 
+# Default location for the device store when no volume is mounted (DEVICE_STORE_PATH unset)
+RUN mkdir -p ./Storage
+
+# Startup script: fixes ownership of the mounted volume, then drops to the vapor user
+COPY ./docker-entrypoint.sh ./docker-entrypoint.sh
+
 # ================================
 # Run image
 # ================================
@@ -80,12 +86,12 @@ COPY --from=build --chown=vapor:vapor /staging /app
 # Provide configuration needed by the built-in crash reporter and some sensible default behaviors.
 ENV SWIFT_BACKTRACE=enable=yes,sanitize=yes,threads=all,images=all,interactive=no,swift-backtrace=./swift-backtrace-static
 
-# Ensure all further commands run as the vapor user
-USER vapor:vapor
+# The container starts as root only so docker-entrypoint.sh can chown the data volume
+# (Fly volumes mount root-owned); it then runs the server as the unprivileged vapor user.
 
 # Let Docker bind to port 8080
 EXPOSE 8080
 
 # Start the Vapor service when the image is run, default to listening on 8080 in production environment
-ENTRYPOINT ["./HockeyScoresAPI"]
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["serve", "--env", "production", "--hostname", "0.0.0.0", "--port", "8080"]

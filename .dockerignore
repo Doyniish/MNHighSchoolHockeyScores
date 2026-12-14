@@ -1,0 +1,14 @@
+# Keep the build context small and free of local state and secrets.
+.git
+.build
+build
+.swiftpm
+.vscode
+iOS
+logs
+Storage
+*.p8
+.env
+.env.*
+*.md
+Package 2.resolved

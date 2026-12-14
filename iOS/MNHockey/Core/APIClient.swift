@@ -11,6 +11,11 @@ struct APIClient: Sendable {
         if let env = ProcessInfo.processInfo.environment["API_BASE_URL"], let url = URL(string: env) {
             return url
         }
+        // Set per build configuration in project.yml (Debug → local server, Release → Fly.io).
+        if let plist = Bundle.main.object(forInfoDictionaryKey: "APIBaseURL") as? String,
+           !plist.isEmpty, let url = URL(string: plist) {
+            return url
+        }
         return URL(string: "http://127.0.0.1:8080")!
     }
 
