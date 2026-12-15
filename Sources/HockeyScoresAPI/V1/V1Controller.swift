@@ -16,7 +16,7 @@ import Vapor
 ///   DELETE /v1/live-activities               body: same as POST
 struct V1Controller: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
-        let v1 = routes.grouped("v1")
+        let v1 = routes.grouped("v1").grouped(ClientRateLimitMiddleware.fromEnvironment())
 
         v1.get("scoreboard") { req async throws -> Response in
             let day: DayKey

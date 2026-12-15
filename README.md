@@ -181,10 +181,26 @@ New season: set the SportsEngine IDs as env vars instead of changing code, e.g.
 `fly secrets set SE_LEAGUE_INSTANCE=... SE_SUBSEASON=... SE_STANDINGS_PAGE=... SE_SEASON_START_YEAR=...`
 (see `iOS/README.md` for how to find them).
 
+### What the public server exposes
+
+Only `/v1` (plus a plain "Barnburner API" at `/`). The older endpoints (`/scores`, `/stats`, `/ai`,
+`/teams`, `/todos` and the old web page in `Public/`) are **off in production**, and so is the
+startup fetch of today's scores. Several of them fetch source sites on every request without
+caching. They stay on when you run the server locally without `--env production`.
+`LEGACY_ROUTES=on|off` overrides either way.
+
+### Limits that protect source sites
+
+| Setting | Default | What it does |
+|---|---|---|
+| `UPSTREAM_RATE` / `UPSTREAM_BURST` | 2 per second / 30 | Most requests the server makes to each source site (legacy.hockey, followthepuck.com, letsplayhockey.com), however much the API is used. Extra requests wait up to 5 s, then get a 503 (cached data is served instead when there is any). |
+| `CLIENT_RATE_PER_MINUTE` / `CLIENT_BURST` | 300 / 120 | `/v1` requests per client IP. Over the limit gets 429 with `Retry-After`. Generous because many phones can share one school or rink Wi-Fi address. |
+
+Scoreboard dates outside the configured season (Aug 1 – Jul 31) return an empty list without
+asking upstream, so nobody can use the API to sweep old or future dates.
+
 ### Notes
 
-- The older `/scores` endpoints use Postgres and return errors on Fly unless you also attach a
-  database (`fly postgres create`). The iOS app doesn't use them.
 - Release builds of the iOS app use `https://barnburner-api.fly.dev`; Debug builds use your local
   server at `http://127.0.0.1:8080`.
 

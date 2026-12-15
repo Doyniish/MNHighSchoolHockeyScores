@@ -9,6 +9,7 @@ actor HockeyDataService {
     private let client: any Client
     private let logger: Logger
     let config: SportsEngineConfig
+    private let limiter: UpstreamLimiter
 
     private struct Entry { let value: any Sendable; let expires: Date }
     private var cache: [String: Entry] = [:]
@@ -17,15 +18,21 @@ actor HockeyDataService {
     /// Team colors learned from box scores (SportsEngine only exposes them there).
     private var learnedColors: [String: String] = [:]
 
-    init(client: any Client, logger: Logger, config: SportsEngineConfig = .fromEnvironment()) {
+    init(client: any Client, logger: Logger, config: SportsEngineConfig = .fromEnvironment(),
+         limiter: UpstreamLimiter = .fromEnvironment()) {
         self.client = client
         self.logger = logger
         self.config = config
+        self.limiter = limiter
     }
 
     // MARK: - Public API
 
     func scoreboard(for day: DayKey) async throws -> Scoreboard {
+        // This league instance only has games in its own season; answer other dates without asking upstream.
+        guard config.seasonContains(day) else {
+            return Scoreboard(date: day.description, games: [], updatedAt: Date())
+        }
         let today = DayKey.today()
         let ttl: TimeInterval = day == today ? 20 : (day.startDate < today.startDate ? 6 * 3600 : 15 * 60)
         let raw: [RawGame] = try await cached("scoreboard:\(day)", ttl: ttl) { [config] in
@@ -351,6 +358,7 @@ actor HockeyDataService {
     private static let userAgent = "Barnburner/1.0 (+server)"
 
     private func fetchData(_ url: String) async throws -> Data {
+        try await limiter.acquire(for: url)
         let res = try await client.get(URI(string: url), headers: ["User-Agent": Self.userAgent, "Accept": "*/*"])
         guard res.status == .ok, var body = res.body else {
             throw Abort(.badGateway, reason: "Upstream \(res.status.code) for \(url)")

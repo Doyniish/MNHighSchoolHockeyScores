@@ -37,6 +37,13 @@ struct SportsEngineConfig: Sendable {
         "\(baseURL)/schedule/team_instance/\(teamInstance)?subseason=\(subseason)"
     }
     var seasonLabel: String { "\(seasonStartYear)-\(String(seasonStartYear + 1).suffix(2))" }
+
+    /// Aug 1 of the start year through Jul 31 of the next, the same split `parseShortDate` uses.
+    /// Dates outside it can't have games in this league instance.
+    func seasonContains(_ day: DayKey) -> Bool {
+        let d = (day.year, day.month, day.day)
+        return (seasonStartYear, 8, 1) <= d && d <= (seasonStartYear + 1, 7, 31)
+    }
 }
 
 extension TimeZone {
