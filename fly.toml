@@ -3,7 +3,7 @@
 # same name in iOS/project.yml (API_BASE_URL for Release).
 
 app = "barnburner-api"
-primary_region = "ord"            # Chicago, closest region to Minnesota
+primary_region = "iad"            # Ashburn, VA: closest available region to Minnesota (`fly platform regions`)
 
 [build]
   dockerfile = "Dockerfile"

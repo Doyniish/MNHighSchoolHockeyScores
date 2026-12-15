@@ -145,8 +145,8 @@ fly auth signup            # or: fly auth login
 # name and update it in fly.toml *and* iOS/project.yml (API_BASE_URL for Release).
 fly launch --no-deploy --copy-config --name barnburner-api
 
-# 1 GB volume in Chicago for Storage/devices.json
-fly volumes create barnburner_data --region ord --size 1
+# 1 GB volume in the same region as the app (iad) for Storage/devices.json
+fly volumes create barnburner_data --region iad --size 1
 
 fly deploy --ha=false      # --ha=false: exactly one machine
 fly scale count 1          # make sure it stays at one
