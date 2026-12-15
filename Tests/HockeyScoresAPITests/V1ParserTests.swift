@@ -1,5 +1,6 @@
 @testable import HockeyScoresAPI
 import Foundation
+import SwiftSoup
 import Testing
 
 /// Parser tests against real pages captured on 2026-12-10. No network or database needed.
@@ -80,6 +81,20 @@ struct V1ParserTests {
             + row("", "", "NO SCORE") + row("4:42", "Delano", "#9 Sam Lee") + row("", "", "NO SCORE") + "</ul>"
         let d = try SportsEngineParser.parseGame(html: html, id: "1")
         #expect(d.scoring.map(\.scorer) == ["#9 Sam Lee"])
+    }
+
+    /// The poller parses a page every 30 seconds during games, so a leaked page takes the server down.
+    @Test("Parsed pages are freed after they're searched")
+    func documentsAreFreed() throws {
+        let html = try fixture("se-scoreboard-2026-12-10")
+        weak var document: Document?
+        func search() throws {
+            let doc = try SwiftSoup.parse(html)
+            document = doc
+            #expect(try doc.select("tr[id^=game_list_row_]").array().count == 48)
+        }
+        try search()
+        #expect(document == nil)
     }
 
     @Test("Standings: conferences, team instance ids, records")

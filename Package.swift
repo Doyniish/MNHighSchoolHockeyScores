@@ -17,8 +17,8 @@ let package = Package(
         .package(url: "https://github.com/vapor/leaf.git", from: "4.3.0"),
         // 🔵 Non-blocking, event-driven networking for Swift. Used for custom executors
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.65.0"),
-        // Swift Soup
-        .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.6.0"),
+        // Swift Soup. 2.13.x leaked every document that was searched, which ran the server out of memory.
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.15.0"),
         // 🔔 Apple Push Notifications (Live Activity updates + alerts)
         .package(url: "https://github.com/vapor/apns.git", from: "4.2.0")
     ],
