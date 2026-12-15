@@ -1,45 +1,41 @@
-# Fly.io config for the Barnburner API.
-# App names are global on Fly: change `app` to the name you pick in `fly launch`, and use the
-# same name in iOS/project.yml (API_BASE_URL for Release).
+# fly.toml app configuration file generated for barnburner-api on 2026-12-15T08:27:43-06:00
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
-app = "barnburner-api"
-primary_region = "iad"            # Ashburn, VA: closest available region to Minnesota (`fly platform regions`)
+app = 'barnburner-api'
+primary_region = 'iad'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  LOG_LEVEL = "info"
-  DEVICE_STORE_PATH = "/data/devices.json"
-  # APNs settings are secrets, not env: see the Deploying section of README.md.
+  DEVICE_STORE_PATH = '/data/devices.json'
+  LOG_LEVEL = 'info'
 
-# Device registrations and Live Activity tokens survive restarts and deploys.
-[mounts]
-  source = "barnburner_data"
-  destination = "/data"
+[[mounts]]
+  source = 'barnburner_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # Keep exactly one machine running all the time: the live poller sends goal alerts and
-  # Live Activity pushes, and caches live in memory, so it must neither sleep nor be duplicated.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [http_service.concurrency]
-    type = "requests"
-    soft_limit = 200
+    type = 'requests'
     hard_limit = 250
+    soft_limit = 200
 
-  # Cheap check that never calls upstream sites.
   [[http_service.checks]]
-    grace_period = "20s"
-    interval = "30s"
-    timeout = "5s"
-    method = "GET"
-    path = "/v1/news/sources"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/v1/news/sources'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
