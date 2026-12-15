@@ -141,18 +141,18 @@ in memory. A second machine would send every push twice and double requests to s
 brew install flyctl
 fly auth signup            # or: fly auth login
 
-# Creates the app from fly.toml without deploying. If "mnhockey-api" is taken, pick another
+# Creates the app from fly.toml without deploying. If "barnburner-api" is taken, pick another
 # name and update it in fly.toml *and* iOS/project.yml (API_BASE_URL for Release).
-fly launch --no-deploy --copy-config --name mnhockey-api
+fly launch --no-deploy --copy-config --name barnburner-api
 
 # 1 GB volume in Chicago for Storage/devices.json
-fly volumes create mnhockey_data --region ord --size 1
+fly volumes create barnburner_data --region ord --size 1
 
 fly deploy --ha=false      # --ha=false: exactly one machine
 fly scale count 1          # make sure it stays at one
 ```
 
-Check it: `curl https://mnhockey-api.fly.dev/v1/news/sources`, and `fly logs` to watch it run.
+Check it: `curl https://barnburner-api.fly.dev/v1/news/sources`, and `fly logs` to watch it run.
 
 ### Push notifications (APNs)
 
@@ -163,7 +163,7 @@ Create a key under Apple Developer → Keys (enable APNs), then:
 fly secrets set \
   APNS_KEY_ID=XXXXXXXXXX \
   APNS_TEAM_ID=YYYYYYYYYY \
-  APNS_TOPIC=com.mnhshockey.app \
+  APNS_TOPIC=com.barnburnerhockey.app \
   APNS_ENV=production \
   APNS_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
 ```
@@ -185,7 +185,7 @@ New season: set the SportsEngine IDs as env vars instead of changing code, e.g.
 
 - The older `/scores` endpoints use Postgres and return errors on Fly unless you also attach a
   database (`fly postgres create`). The iOS app doesn't use them.
-- Release builds of the iOS app use `https://mnhockey-api.fly.dev`; Debug builds use your local
+- Release builds of the iOS app use `https://barnburner-api.fly.dev`; Debug builds use your local
   server at `http://127.0.0.1:8080`.
 
 ## Response Format

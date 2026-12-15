@@ -7,7 +7,7 @@
 	<key>APIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>CFBundleDisplayName</key>
-	<string>MN Hockey</string>
+	<string>Barnburner</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,7 +29,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>mnhockey</string>
+				<string>barnburner</string>
 			</array>
 		</dict>
 	</array>

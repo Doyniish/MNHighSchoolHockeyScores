@@ -1,8 +1,8 @@
-# Fly.io config for the MN Hockey API.
+# Fly.io config for the Barnburner API.
 # App names are global on Fly: change `app` to the name you pick in `fly launch`, and use the
 # same name in iOS/project.yml (API_BASE_URL for Release).
 
-app = "mnhockey-api"
+app = "barnburner-api"
 primary_region = "ord"            # Chicago, closest region to Minnesota
 
 [build]
@@ -15,7 +15,7 @@ primary_region = "ord"            # Chicago, closest region to Minnesota
 
 # Device registrations and Live Activity tokens survive restarts and deploys.
 [mounts]
-  source = "mnhockey_data"
+  source = "barnburner_data"
   destination = "/data"
 
 [http_service]

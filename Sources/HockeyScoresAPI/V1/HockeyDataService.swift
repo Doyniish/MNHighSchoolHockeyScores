@@ -348,7 +348,7 @@ actor HockeyDataService {
 
     // MARK: - HTTP
 
-    private static let userAgent = "MNHockeyScores/1.0 (+server)"
+    private static let userAgent = "Barnburner/1.0 (+server)"
 
     private func fetchData(_ url: String) async throws -> Data {
         let res = try await client.get(URI(string: url), headers: ["User-Agent": Self.userAgent, "Accept": "*/*"])

@@ -22,7 +22,7 @@ struct SettingsView: View {
 
                 if !liveActivities.areActivitiesEnabled {
                     Section {
-                        Label("Live Activities are off. Turn them on in Settings → MN Hockey.", systemImage: "exclamationmark.triangle")
+                        Label("Live Activities are off. Turn them on in Settings → Barnburner.", systemImage: "exclamationmark.triangle")
                             .font(.footnote)
                     }
                 }

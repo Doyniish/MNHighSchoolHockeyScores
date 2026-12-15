@@ -21,7 +21,7 @@ struct RootView: View {
         }
         #if DEBUG
         // Screen-level launch args for Simulator testing:
-        //   xcrun simctl launch booted com.mnhshockey.app -debugTab standings -debugOpenGame 45925988 -debugOpenTeam 9515810
+        //   xcrun simctl launch booted com.barnburnerhockey.app -debugTab standings -debugOpenGame 45925988 -debugOpenTeam 9515810
         .task {
             let d = UserDefaults.standard
             switch d.string(forKey: "debugTab") {

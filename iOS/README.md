@@ -1,4 +1,6 @@
-# MN Hockey (iOS)
+# Barnburner (iOS)
+
+Barnburner is the app's name; the Xcode project, targets and folders keep the internal name `MNHockey`.
 
 A SwiftUI app for Minnesota high school boys hockey: live scores, box scores, standings, team pages,
 news, favorite teams, goal alerts, and Live Activities on the Lock Screen and Dynamic Island.
@@ -40,7 +42,7 @@ address (or your deployed server) in the app under **Settings → Server**.
 
 1. In Xcode → target **MNHockey** → Signing & Capabilities: choose your Team. Do the same for **MNHockeyWidgets**.
    (Or set `DEVELOPMENT_TEAM` in `project.yml` and re-run `xcodegen generate`.)
-2. Change the bundle IDs in `project.yml` (`com.mnhshockey.app` / `.widgets`) to ones you own.
+2. Change the bundle IDs in `project.yml` (`com.barnburnerhockey.app` / `.widgets`) to ones you own.
 3. Push Notifications is already in `MNHockey.entitlements`. Xcode registers the App ID capability when you sign.
 
 ## Turn on live pushes (Live Activity updates and goal alerts)
@@ -53,7 +55,7 @@ Without APNs credentials, the server logs what it *would* send (`[push:dry-run] 
 ```bash
 export APNS_KEY_ID=ABC123DEFG          # the key's ID
 export APNS_TEAM_ID=XYZ987TEAM          # your Apple Developer team ID
-export APNS_TOPIC=com.mnhshockey.app    # the app's bundle ID
+export APNS_TOPIC=com.barnburnerhockey.app    # the app's bundle ID
 export APNS_PRIVATE_KEY_PATH=/path/to/AuthKey_ABC123DEFG.p8
 export APNS_ENV=development             # "production" for TestFlight/App Store builds
 ```
@@ -70,10 +72,10 @@ How live updates flow:
 ## Debug launch arguments (Debug builds only)
 
 ```bash
-xcrun simctl launch booted com.mnhshockey.app -debugTab standings
-xcrun simctl launch booted com.mnhshockey.app -debugOpenGame 45925988
-xcrun simctl launch booted com.mnhshockey.app -debugOpenTeam 9515810
-xcrun simctl launch booted com.mnhshockey.app -debugFollowGame 45925988   # starts a Live Activity
+xcrun simctl launch booted com.barnburnerhockey.app -debugTab standings
+xcrun simctl launch booted com.barnburnerhockey.app -debugOpenGame 45925988
+xcrun simctl launch booted com.barnburnerhockey.app -debugOpenTeam 9515810
+xcrun simctl launch booted com.barnburnerhockey.app -debugFollowGame 45925988   # starts a Live Activity
 ```
 
 ## New season checklist

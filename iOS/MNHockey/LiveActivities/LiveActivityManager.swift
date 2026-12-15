@@ -38,7 +38,7 @@ final class LiveActivityManager {
 
     func start(game: GameSummary) {
         guard areActivitiesEnabled else {
-            lastError = "Live Activities are turned off for MN Hockey in Settings."
+            lastError = "Live Activities are turned off for Barnburner in Settings."
             return
         }
         guard !isFollowing(game.id) else { return }

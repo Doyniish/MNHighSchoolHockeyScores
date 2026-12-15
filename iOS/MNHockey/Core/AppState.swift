@@ -24,7 +24,7 @@ final class AppState {
         didSet { defaults.set(autoStartLiveActivities, forKey: "autoStartLiveActivities"); syncDevice() }
     }
 
-    /// Set by deep links (`mnhockey://game/<id>`) and notification taps.
+    /// Set by deep links (`barnburner://game/<id>`) and notification taps.
     var pendingGameId: String?
     var pendingTeamId: String?
     var selectedTab: Tab = .scores
@@ -63,7 +63,7 @@ final class AppState {
     }
 
     func handle(url: URL) {
-        guard url.scheme == "mnhockey" else { return }
+        guard url.scheme == "barnburner" else { return }
         if url.host() == "game", let id = url.pathComponents.dropFirst().first {
             selectedTab = .scores
             pendingGameId = id

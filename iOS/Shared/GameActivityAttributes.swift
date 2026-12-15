@@ -36,5 +36,5 @@ struct GameActivityAttributes: ActivityAttributes, Sendable {
 }
 
 extension GameActivityAttributes {
-    var deepLink: URL { URL(string: "mnhockey://game/\(gameId)")! }
+    var deepLink: URL { URL(string: "barnburner://game/\(gameId)")! }
 }
