@@ -21,11 +21,11 @@ struct GameLiveActivity: Widget {
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    IslandTeam(abbreviation: a.awayAbbreviation, color: a.awayColor, score: s.awayScore,
+                    IslandTeam(logoURL: a.awayLogoURL, abbreviation: a.awayAbbreviation, color: a.awayColor, score: s.awayScore,
                                dim: s.status == .final && s.awayScore < s.homeScore)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    IslandTeam(abbreviation: a.homeAbbreviation, color: a.homeColor, score: s.homeScore,
+                    IslandTeam(logoURL: a.homeLogoURL, abbreviation: a.homeAbbreviation, color: a.homeColor, score: s.homeScore,
                                dim: s.status == .final && s.homeScore < s.awayScore, trailing: true)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -71,7 +71,7 @@ private struct LockScreenView: View {
         let s = context.state
         VStack(spacing: 10) {
             HStack(alignment: .center) {
-                TeamColumn(name: a.awayName, abbreviation: a.awayAbbreviation, color: a.awayColor)
+                TeamColumn(name: a.awayName, logoURL: a.awayLogoURL, abbreviation: a.awayAbbreviation, color: a.awayColor)
                 Spacer()
                 VStack(spacing: 4) {
                     HStack(spacing: 12) {
@@ -82,7 +82,7 @@ private struct LockScreenView: View {
                     StatusBadge(state: s)
                 }
                 Spacer()
-                TeamColumn(name: a.homeName, abbreviation: a.homeAbbreviation, color: a.homeColor)
+                TeamColumn(name: a.homeName, logoURL: a.homeLogoURL, abbreviation: a.homeAbbreviation, color: a.homeColor)
             }
             if let event = s.lastEvent {
                 HStack(spacing: 6) {
@@ -102,12 +102,13 @@ private struct LockScreenView: View {
 
 private struct TeamColumn: View {
     let name: String
+    let logoURL: String?
     let abbreviation: String
     let color: String
 
     var body: some View {
         VStack(spacing: 6) {
-            TeamMonogram(abbreviation: abbreviation, colorHex: color, size: 40)
+            CachedTeamLogo(logoURL: logoURL, abbreviation: abbreviation, colorHex: color, size: 40)
             Text(name).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 84)
         }
     }
@@ -148,6 +149,7 @@ private struct StatusBadge: View {
 }
 
 private struct IslandTeam: View {
+    let logoURL: String?
     let abbreviation: String
     let color: String
     let score: Int
@@ -157,7 +159,7 @@ private struct IslandTeam: View {
     var body: some View {
         HStack(spacing: 8) {
             if trailing { scoreText }
-            TeamMonogram(abbreviation: abbreviation, colorHex: color, size: 34)
+            CachedTeamLogo(logoURL: logoURL, abbreviation: abbreviation, colorHex: color, size: 34)
             if !trailing { scoreText }
         }
         .padding(.horizontal, 4)

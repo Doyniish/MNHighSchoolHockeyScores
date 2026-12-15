@@ -19,6 +19,9 @@ struct RootView: View {
                 .tabItem { Label("Teams", systemImage: "star.fill") }
                 .tag(AppState.Tab.teams)
         }
+        .task(id: appState.favoriteTeamIds) {
+            await TeamLogoStore.prefetch(favoriteTeamIds: appState.favoriteTeamIds)
+        }
         #if DEBUG
         // Screen-level launch args for Simulator testing:
         //   xcrun simctl launch booted com.barnburnerhockey.app -debugTab standings -debugOpenGame 45925988 -debugOpenTeam 9515810
@@ -34,7 +37,7 @@ struct RootView: View {
             if let id = d.string(forKey: "debugOpenTeam") { appState.pendingTeamId = id }
             // -debugFollowGame <id>: start a Live Activity as if "Follow Live" was tapped.
             if let id = d.string(forKey: "debugFollowGame"), let game = try? await APIClient.shared.game(id: id) {
-                LiveActivityManager.shared.start(game: game.summary)
+                await LiveActivityManager.shared.start(game: game.summary)
                 if let error = LiveActivityManager.shared.lastError { print("debugFollowGame: \(error)") }
             }
         }

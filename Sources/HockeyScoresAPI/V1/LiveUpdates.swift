@@ -309,7 +309,8 @@ actor LivePoller {
                 let attrs = GameActivityAttributesPayload(
                     gameId: gameId, awayName: s.away.name, homeName: s.home.name,
                     awayAbbreviation: s.away.abbreviation, homeAbbreviation: s.home.abbreviation,
-                    awayColor: s.away.color ?? "#3A3A3C", homeColor: s.home.color ?? "#3A3A3C", venue: s.venue)
+                    awayColor: s.away.color ?? "#3A3A3C", homeColor: s.home.color ?? "#3A3A3C", venue: s.venue,
+                    awayLogoURL: s.away.logoURL, homeLogoURL: s.home.logoURL)
                 if !(await push.startActivity(token: t, attributes: attrs, state: state,
                                               title: "\(s.away.name) at \(s.home.name)", body: "Puck drop! Follow live.")) {
                     await devices.purge(token: t)

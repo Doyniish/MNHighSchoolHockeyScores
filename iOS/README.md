@@ -42,7 +42,8 @@ address (or your deployed server) in the app under **Settings → Server**.
 
 1. In Xcode → target **MNHockey** → Signing & Capabilities: choose your Team. Do the same for **MNHockeyWidgets**.
    (Or set `DEVELOPMENT_TEAM` in `project.yml` and re-run `xcodegen generate`.)
-2. Change the bundle IDs in `project.yml` (`com.barnburnerhockey.app` / `.widgets`) to ones you own.
+2. Change the bundle IDs in `project.yml` (`com.barnburnerhockey.app` / `.widgets`) to ones you own,
+   and the App Group (`group.com.barnburnerhockey.app`) in both `.entitlements` files and `TeamLogoStore.swift`.
 3. Push Notifications is already in `MNHockey.entitlements`. Xcode registers the App ID capability when you sign.
 
 ## Turn on live pushes (Live Activity updates and goal alerts)
@@ -59,6 +60,9 @@ export APNS_TOPIC=com.barnburnerhockey.app    # the app's bundle ID
 export APNS_PRIVATE_KEY_PATH=/path/to/AuthKey_ABC123DEFG.p8
 export APNS_ENV=development             # "production" for TestFlight/App Store builds
 ```
+
+Live Activities can't download images, so the app saves team logos to the App Group and the widget reads them
+from there. A logo that hasn't been saved yet shows as a monogram.
 
 How live updates flow:
 

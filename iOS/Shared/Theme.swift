@@ -31,8 +31,8 @@ extension Color {
     }
 }
 
-/// Circular badge with a team's abbreviation on its color. Used where remote images can't load
-/// (Live Activities) and as the placeholder behind logos.
+/// Circular badge with a team's abbreviation on its color. Used as the placeholder when a
+/// logo isn't available.
 struct TeamMonogram: View {
     let abbreviation: String
     let colorHex: String?

@@ -33,6 +33,9 @@ struct GameActivityAttributes: ActivityAttributes, Sendable {
     var awayColor: String
     var homeColor: String
     var venue: String?
+    /// Key into `TeamLogoStore`. Optional: older servers don't send them.
+    var awayLogoURL: String?
+    var homeLogoURL: String?
 }
 
 extension GameActivityAttributes {

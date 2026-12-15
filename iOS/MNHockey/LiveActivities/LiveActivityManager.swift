@@ -32,16 +32,20 @@ final class LiveActivityManager {
         if isFollowing(game.id) {
             await end(gameId: game.id)
         } else {
-            start(game: game)
+            await start(game: game)
         }
     }
 
-    func start(game: GameSummary) {
+    func start(game: GameSummary) async {
         guard areActivitiesEnabled else {
             lastError = "Live Activities are turned off for Barnburner in Settings."
             return
         }
         guard !isFollowing(game.id) else { return }
+        // Usually instant (the logos are already on screen). On a slow connection, start without
+        // them; `observe` adds them when they arrive.
+        await TeamLogoStore.cache([game.away.logoURL, game.home.logoURL], timeout: 3)
+        guard !isFollowing(game.id) else { return }  // a second tap while we were downloading
         let attributes = GameActivityAttributes(
             gameId: game.id,
             awayName: game.away.name,
@@ -50,7 +54,9 @@ final class LiveActivityManager {
             homeAbbreviation: game.home.abbreviation,
             awayColor: game.away.color ?? "#3A3A3C",
             homeColor: game.home.color ?? "#3A3A3C",
-            venue: game.venue
+            venue: game.venue,
+            awayLogoURL: game.away.logoURL,
+            homeLogoURL: game.home.logoURL
         )
         let state = GameActivityAttributes.ContentState(
             awayScore: game.awayScore ?? 0,
@@ -122,9 +128,19 @@ final class LiveActivityManager {
     private func observe(_ activity: Activity<GameActivityAttributes>) {
         guard observed.insert(activity.id).inserted else { return }
         let gameId = activity.attributes.gameId
+        let activityId = activity.id
+        let logoURLs = [activity.attributes.awayLogoURL, activity.attributes.homeLogoURL]
         Task {
             for await token in activity.pushTokenUpdates {
                 try? await APIClient.shared.registerLiveActivity(.init(gameId: gameId, pushToken: token.hexString))
+            }
+        }
+        Task {
+            // Covers activities the server started for a team whose logo wasn't prefetched.
+            // Re-sending the same content makes the widget draw again, now with the logos.
+            guard await TeamLogoStore.cache(logoURLs) else { return }
+            for current in Activity<GameActivityAttributes>.activities where current.id == activityId {
+                await current.update(current.content)
             }
         }
         Task { [weak self] in

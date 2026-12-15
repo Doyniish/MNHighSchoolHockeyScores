@@ -55,6 +55,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.barnburnerhockey.app.widgets
         PRODUCT_NAME: MNHockeyWidgets
         INFOPLIST_FILE: MNHockeyWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MNHockeyWidgets/MNHockeyWidgets.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
     dependencies:

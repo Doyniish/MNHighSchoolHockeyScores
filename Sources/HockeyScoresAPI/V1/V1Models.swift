@@ -212,6 +212,8 @@ struct GameActivityAttributesPayload: Content, Sendable {
     let awayColor: String
     let homeColor: String
     let venue: String?
+    let awayLogoURL: String?
+    let homeLogoURL: String?
 }
 
 // MARK: - Device registration
