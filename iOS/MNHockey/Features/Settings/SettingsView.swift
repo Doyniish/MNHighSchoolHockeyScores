@@ -11,13 +11,16 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Toggle("Puck drop alerts", isOn: $appState.puckDropAlerts)
                     Toggle("Goal alerts", isOn: $appState.goalAlerts)
+                    Toggle("Close game alerts", isOn: $appState.closeGameAlerts)
+                    Toggle("Overtime alerts", isOn: $appState.overtimeAlerts)
                     Toggle("Final score alerts", isOn: $appState.finalAlerts)
                     Toggle("Auto-start Live Activities", isOn: $appState.autoStartLiveActivities)
                 } header: {
                     Text("My Teams")
                 } footer: {
-                    Text("Alerts and Live Activities are sent for teams you follow. Live Activities show the score on your Lock Screen and in the Dynamic Island.")
+                    Text("Alerts and Live Activities are sent for teams you follow. A close game is tied or within one goal late in the 3rd period. Live Activities show the score on your Lock Screen and in the Dynamic Island.")
                 }
 
                 if !liveActivities.areActivitiesEnabled {

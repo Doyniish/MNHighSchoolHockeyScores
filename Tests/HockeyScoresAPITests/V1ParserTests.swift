@@ -68,6 +68,20 @@ struct V1ParserTests {
         #expect(d.homeBox.skaters.count == 15)
     }
 
+    @Test("Box score: NO SCORE filler rows aren't goals")
+    func noScoreRows() throws {
+        func row(_ clock: String, _ team: String, _ details: String) -> String {
+            """
+            <li class="scoring_info"><ul><li class="game_clock">\(clock)</li><li class="team_name">\(team)</li>\
+            <li class="play_details">\(details)</li><li class="team_score">0</li><li class="team_score">1</li></ul></li>
+            """
+        }
+        let html = "<h3>Scoring Summary</h3><ul class=\"scoring_summary\">"
+            + row("", "", "NO SCORE") + row("4:42", "Delano", "#9 Sam Lee") + row("", "", "NO SCORE") + "</ul>"
+        let d = try SportsEngineParser.parseGame(html: html, id: "1")
+        #expect(d.scoring.map(\.scorer) == ["#9 Sam Lee"])
+    }
+
     @Test("Standings: conferences, team instance ids, records")
     func standings() throws {
         let confs = try SportsEngineParser.parseStandings(html: fixture("se-standings"))

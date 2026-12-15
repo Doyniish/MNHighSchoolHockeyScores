@@ -20,6 +20,9 @@ final class AppState {
     }
     var goalAlerts: Bool { didSet { defaults.set(goalAlerts, forKey: "goalAlerts"); syncDevice() } }
     var finalAlerts: Bool { didSet { defaults.set(finalAlerts, forKey: "finalAlerts"); syncDevice() } }
+    var puckDropAlerts: Bool { didSet { defaults.set(puckDropAlerts, forKey: "puckDropAlerts"); syncDevice() } }
+    var closeGameAlerts: Bool { didSet { defaults.set(closeGameAlerts, forKey: "closeGameAlerts"); syncDevice() } }
+    var overtimeAlerts: Bool { didSet { defaults.set(overtimeAlerts, forKey: "overtimeAlerts"); syncDevice() } }
     var autoStartLiveActivities: Bool {
         didSet { defaults.set(autoStartLiveActivities, forKey: "autoStartLiveActivities"); syncDevice() }
     }
@@ -40,6 +43,9 @@ final class AppState {
         favoriteTeamNames = defaults.dictionary(forKey: "favoriteTeamNames") as? [String: String] ?? [:]
         goalAlerts = defaults.object(forKey: "goalAlerts") as? Bool ?? true
         finalAlerts = defaults.object(forKey: "finalAlerts") as? Bool ?? true
+        puckDropAlerts = defaults.object(forKey: "puckDropAlerts") as? Bool ?? true
+        closeGameAlerts = defaults.object(forKey: "closeGameAlerts") as? Bool ?? true
+        overtimeAlerts = defaults.object(forKey: "overtimeAlerts") as? Bool ?? true
         autoStartLiveActivities = defaults.object(forKey: "autoStartLiveActivities") as? Bool ?? true
         if let id = defaults.string(forKey: "installationId") {
             installationId = id
@@ -84,7 +90,10 @@ final class AppState {
             favoriteTeamIds: Array(favoriteTeamIds).sorted(),
             goalAlerts: goalAlerts,
             finalAlerts: finalAlerts,
-            autoStartLiveActivities: autoStartLiveActivities
+            autoStartLiveActivities: autoStartLiveActivities,
+            puckDropAlerts: puckDropAlerts,
+            closeGameAlerts: closeGameAlerts,
+            overtimeAlerts: overtimeAlerts
         )
         syncTask = Task {
             try? await Task.sleep(for: .milliseconds(600))

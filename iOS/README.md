@@ -71,7 +71,9 @@ How live updates flow:
   When that team's game goes live, the server *starts* a Live Activity on the device automatically.
 - The server's `LivePoller` checks SportsEngine every 30s while games are on. It only fetches box scores
   for games someone follows. When the score or clock changes, it sends updates. It ends the activity at the
-  final horn, and it sends goal and final alerts to followers.
+  final horn, and it sends followers puck drop, goal, close game, overtime and final alerts (each has a switch in Settings).
+- A close game is tied or within one goal with about 5 minutes left in the 3rd. SportsEngine clock times are typed in
+  by scorekeepers, so when there's no recent clock the server estimates from when the 3rd started. See `GameAlerts.swift`.
 
 ## Debug launch arguments (Debug builds only)
 

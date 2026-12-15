@@ -324,6 +324,8 @@ enum SportsEngineParser {
                 let clock = clean(try li.select("li.game_clock").first()?.text() ?? "")
                 let teamName = clean(try li.select("li.team_name").first()?.text() ?? "")
                 let details = clean(try li.select("li.play_details").first()?.text() ?? "")
+                // Scoreless periods get a "NO SCORE" filler row with no team.
+                if teamName.isEmpty { continue }
                 let isHome = teamName == home.name
                 if title == "Scoring Summary" {
                     let scores = try li.select("li.team_score").array().compactMap { int(try $0.text()) }

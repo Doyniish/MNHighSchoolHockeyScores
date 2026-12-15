@@ -16,6 +16,8 @@ actor DeviceStore {
         var devices: [String: DeviceRegistration] = [:]          // installationId → registration
         var activities: [String: Set<String>] = [:]              // gameId → activity push tokens
         var autoStarted: Set<String> = []                        // "installationId:gameId"
+        // Optional so store files written before this existed still load.
+        var sentAlerts: Set<String>?                             // "gameId:kind"
     }
 
     private var state = Snapshot()
@@ -58,6 +60,14 @@ actor DeviceStore {
         state.autoStarted.insert("\(installationId):\(gameId)").inserted ? { save(); return true }() : false
     }
 
+    /// Returns true the first time it's called for a (game, alert) pair.
+    func markAlertSent(_ kind: GameAlert.Kind, gameId: String) -> Bool {
+        state.sentAlerts = state.sentAlerts ?? []
+        guard state.sentAlerts!.insert("\(gameId):\(kind.rawValue)").inserted else { return false }
+        save()
+        return true
+    }
+
     /// Drop a token APNs told us is dead, wherever it appears.
     func purge(token: String) {
         for (gid, var set) in state.activities where set.contains(token) {
@@ -65,12 +75,10 @@ actor DeviceStore {
             state.activities[gid] = set.isEmpty ? nil : set
         }
         for (id, d) in state.devices where d.deviceToken == token || d.pushToStartToken == token {
-            state.devices[id] = DeviceRegistration(
-                installationId: d.installationId,
-                deviceToken: d.deviceToken == token ? nil : d.deviceToken,
-                pushToStartToken: d.pushToStartToken == token ? nil : d.pushToStartToken,
-                favoriteTeamIds: d.favoriteTeamIds, goalAlerts: d.goalAlerts, finalAlerts: d.finalAlerts,
-                autoStartLiveActivities: d.autoStartLiveActivities)
+            var device = d
+            if d.deviceToken == token { device.deviceToken = nil }
+            if d.pushToStartToken == token { device.pushToStartToken = nil }
+            state.devices[id] = device
         }
         save()
     }
@@ -123,7 +131,7 @@ struct PushService: Sendable {
 
     /// Returns false if the token is dead and should be purged.
     @discardableResult
-    func updateActivity(token: String, state: GameActivityContentState, end: Bool, alert: String?) async -> Bool {
+    func updateActivity(token: String, state: GameActivityContentState, end: Bool, urgent: Bool) async -> Bool {
         guard enabled, let topic else {
             app.logger.info("[push:dry-run] activity \(end ? "end" : "update") \(token.prefix(8))… \(state.statusText) \(state.awayScore)-\(state.homeScore)")
             return true
@@ -131,7 +139,7 @@ struct PushService: Sendable {
         let now = Int(Date().timeIntervalSince1970)
         let notification = APNSLiveActivityNotification(
             expiration: .timeIntervalSince1970InSeconds(now + 3600),
-            priority: alert == nil ? .consideringDevicePower : .immediately,
+            priority: urgent ? .immediately : .consideringDevicePower,
             appID: topic,
             contentState: state,
             event: end ? .end : .update,
@@ -206,7 +214,8 @@ struct PushService: Sendable {
 /// Polls SportsEngine while games are on, detects score/period changes, and fans out:
 ///  - Live Activity updates to every activity token registered for the game
 ///  - Push-to-start Live Activities for devices that follow a team when its game goes live
-///  - Goal / final alerts for devices that follow either team
+///  - Puck drop / goal / close game / overtime / final alerts for devices that follow either team
+///    (`GameAlertTracker` decides when)
 ///
 /// It only fetches box scores for games someone is following, to stay polite to SportsEngine.
 actor LivePoller {
@@ -215,6 +224,7 @@ actor LivePoller {
     private let push: PushService
     private let logger: Logger
     private var lastState: [String: GameActivityContentState] = [:]
+    private var trackers: [String: GameAlertTracker] = [:]
     private var task: Task<Void, Never>?
 
     init(data: HockeyDataService, devices: DeviceStore, push: PushService, logger: Logger) {
@@ -269,41 +279,39 @@ actor LivePoller {
     }
 
     private func process(gameId: String) async {
-        guard let raw = try? await data.rawGame(id: gameId),
-              let detail = try? await data.game(id: gameId) else { return }
+        guard let detail = try? await data.game(id: gameId) else { return }
         let s = detail.summary
-        let lastGoal = raw.scoring.last
         let state = GameActivityContentState(
             awayScore: s.awayScore ?? 0,
             homeScore: s.homeScore ?? 0,
             status: s.status,
             statusText: s.statusText,
-            lastEvent: lastGoal.map { g in
-                let abbr = g.isHome ? s.home.abbreviation : s.away.abbreviation
-                return "\(abbr) goal · \(g.scorer.replacingOccurrences(of: #"^#\d+\s*"#, with: "", options: .regularExpression)) (\(g.period) \(g.clock))"
-            },
+            lastEvent: detail.scoring.last.map { GameAlertTracker.describe($0, in: s) },
             awayShots: detail.awayShotsTotal,
             homeShots: detail.homeShotsTotal
         )
         let previous = lastState[gameId]
-        guard state != previous else { return }
         lastState[gameId] = state
 
-        let isFinal = state.status == .final
-        let goalScored = previous.map { state.awayScore + state.homeScore > $0.awayScore + $0.homeScore } ?? false
-        let alertText = goalScored ? state.lastEvent : (isFinal ? "Final" : nil)
-
         // 1) Live Activity updates
-        for token in await devices.activityTokens(gameId: gameId) {
-            let alive = await push.updateActivity(token: token, state: state, end: isFinal, alert: alertText)
-            if !alive { await devices.purge(token: token) }
+        if state != previous {
+            let isFinal = state.status == .final
+            let scoreChanged = previous.map { ($0.awayScore, $0.homeScore) != (state.awayScore, state.homeScore) } ?? false
+            for token in await devices.activityTokens(gameId: gameId) {
+                let alive = await push.updateActivity(token: token, state: state, end: isFinal, urgent: scoreChanged || isFinal)
+                if !alive { await devices.purge(token: token) }
+            }
+            if isFinal { await devices.endActivities(gameId: gameId) }
         }
-        if isFinal { await devices.endActivities(gameId: gameId) }
 
-        // 2) Followers: auto-start activities + goal/final alerts
-        let followers = await devices.devicesFollowing(teamIds: [s.away.id, s.home.id])
-        let scoreLine = "\(s.away.name) \(state.awayScore), \(s.home.name) \(state.homeScore)"
-        for d in followers {
+        // 2) Followers: auto-start activities + alerts
+        var alerts: [GameAlert] = []
+        for alert in trackers[gameId, default: GameAlertTracker()].alerts(for: detail, now: Date()) {
+            if alert.kind.isOncePerGame, !(await devices.markAlertSent(alert.kind, gameId: gameId)) { continue }
+            alerts.append(alert)
+        }
+        for d in await devices.devicesFollowing(teamIds: [s.away.id, s.home.id]) {
+            var announcedStart = false
             if state.status == .live, d.autoStartLiveActivities ?? true, let t = d.pushToStartToken,
                await devices.markAutoStarted(installationId: d.installationId, gameId: gameId) {
                 let attrs = GameActivityAttributesPayload(
@@ -311,19 +319,18 @@ actor LivePoller {
                     awayAbbreviation: s.away.abbreviation, homeAbbreviation: s.home.abbreviation,
                     awayColor: s.away.color ?? "#3A3A3C", homeColor: s.home.color ?? "#3A3A3C", venue: s.venue,
                     awayLogoURL: s.away.logoURL, homeLogoURL: s.home.logoURL)
-                if !(await push.startActivity(token: t, attributes: attrs, state: state,
-                                              title: "\(s.away.name) at \(s.home.name)", body: "Puck drop! Follow live.")) {
-                    await devices.purge(token: t)
-                }
+                announcedStart = await push.startActivity(token: t, attributes: attrs, state: state,
+                                                          title: "\(s.away.name) at \(s.home.name)",
+                                                          body: "Puck drop! Follow live.")
+                if !announcedStart { await devices.purge(token: t) }
             }
             guard let token = d.deviceToken else { continue }
-            if goalScored, d.goalAlerts ?? true, let event = state.lastEvent {
-                if !(await push.alert(token: token, title: "GOAL — \(scoreLine)", body: event, gameId: gameId)) {
+            for alert in alerts where d.wants(alert.kind) {
+                // The Live Activity that just started already said "Puck drop!"
+                if alert.kind == .puckDrop, announcedStart { continue }
+                if !(await push.alert(token: token, title: alert.title, body: alert.body, gameId: gameId)) {
                     await devices.purge(token: token)
-                }
-            } else if isFinal, previous != nil, d.finalAlerts ?? true {
-                if !(await push.alert(token: token, title: state.statusText, body: scoreLine, gameId: gameId)) {
-                    await devices.purge(token: token)
+                    break
                 }
             }
         }

@@ -187,13 +187,6 @@ actor HockeyDataService {
         return Array(filtered.sorted { $0.publishedAt > $1.publishedAt }.dropFirst((page - 1) * perPage).prefix(perPage))
     }
 
-    /// Raw box score access for the live poller (shares the cache).
-    func rawGame(id: String) async throws -> RawGameDetail {
-        _ = try await game(id: id)
-        guard let raw: RawGameDetail = peek("game:\(id)") else { throw Abort(.internalServerError) }
-        return raw
-    }
-
     // MARK: - Team directory
 
     struct DirectoryEntry: Sendable {

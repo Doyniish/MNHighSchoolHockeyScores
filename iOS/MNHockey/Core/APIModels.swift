@@ -175,6 +175,9 @@ struct DeviceRegistration: Codable, Sendable {
     let goalAlerts: Bool
     let finalAlerts: Bool
     let autoStartLiveActivities: Bool
+    let puckDropAlerts: Bool
+    let closeGameAlerts: Bool
+    let overtimeAlerts: Bool
 }
 
 struct LiveActivityRegistration: Codable, Sendable {
