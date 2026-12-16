@@ -42,8 +42,9 @@ actor HockeyDataService {
         let directory = (try? await teamDirectory()) ?? [:]
         var games: [GameSummary] = []
         for g in raw {
-            // Overlay fresher live data (clock/period) from a cached box score when we have one.
-            if g.status != .final, let detail: RawGameDetail = peek("game:\(g.id)") {
+            // Overlay live data (period) from a cached box score, but only while something is refreshing it
+            // (the poller does every 30s). An abandoned one would pin an old score and period on the board.
+            if g.status != .final, let detail: RawGameDetail = peek("game:\(g.id)", expiredWithin: 45) {
                 games.append(summary(from: detail.game, day: day, directory: directory, detail: detail))
             } else {
                 games.append(summary(from: g, day: day, directory: directory, detail: nil))
@@ -317,8 +318,9 @@ actor HockeyDataService {
 
     // MARK: - Caching
 
-    private func peek<T: Sendable>(_ key: String) -> T? {
-        cache[key]?.value as? T
+    private func peek<T: Sendable>(_ key: String, expiredWithin limit: TimeInterval = .infinity) -> T? {
+        guard let e = cache[key], -e.expires.timeIntervalSinceNow <= limit else { return nil }
+        return e.value as? T
     }
 
     private func cached<T: Sendable>(_ key: String, ttl: TimeInterval,

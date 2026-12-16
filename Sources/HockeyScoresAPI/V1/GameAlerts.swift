@@ -53,14 +53,16 @@ struct GameAlertTracker: Sendable {
         guard s.status == .live else { return out }
 
         let period = Self.currentPeriod(game)
+        let progress = GameProgress(game)
+        let regulationOver = progress.map { $0.period == 3 && $0.isOver } ?? false
         if (period ?? 1) == 1, away + home == 0, sent.insert(.puckDrop).inserted {
             out.append(GameAlert(kind: .puckDrop, title: "\(s.away.name) at \(s.home.name)", body: "Puck drop!"))
         }
-        if isLateInThird(game, period: period, now: now), abs(away - home) <= 1, sent.insert(.closeGame).inserted {
+        if !regulationOver, isLateInThird(game, period: period, progress: progress, now: now), abs(away - home) <= 1, sent.insert(.closeGame).inserted {
             out.append(GameAlert(kind: .closeGame, title: "CLOSE GAME — \(scoreLine)",
                                  body: away == home ? "Tied late in the 3rd period" : "One-goal game late in the 3rd period"))
         }
-        if period == 4, away == home, sent.insert(.overtime).inserted {
+        if period == 4 || regulationOver, away == home, sent.insert(.overtime).inserted {
             out.append(GameAlert(kind: .overtime, title: "OVERTIME — \(scoreLine)", body: "Headed to overtime."))
         }
         return out
@@ -121,10 +123,10 @@ struct GameAlertTracker: Sendable {
         // The line score always has columns 1–3, but only gains an "OT1" column once overtime is reached.
         let overtime = game.periods.contains { period(in: $0.label) == 4 } ? 4 : nil
         let texts = [game.summary.statusText] + game.scoring.map(\.period) + game.penalties.map(\.period)
-        return (texts.map(period(in:)) + [overtime]).compactMap { $0 }.max()
+        return (texts.map(period(in:)) + [overtime, GameProgress(game)?.period]).compactMap { $0 }.max()
     }
 
-    private mutating func isLateInThird(_ game: GameDetail, period: Int?, now: Date) -> Bool {
+    private mutating func isLateInThird(_ game: GameDetail, period: Int?, progress: GameProgress?, now: Date) -> Bool {
         let text = game.summary.statusText
         let shown = Self.period(in: text).flatMap { p in Self.clock(in: text).map { (period: p, seconds: $0) } }
         if let shown {
@@ -142,6 +144,7 @@ struct GameAlertTracker: Sendable {
         // Goal and penalty times are always time elapsed.
         let plays = game.scoring.map { ($0.period, $0.clock) } + game.penalties.map { ($0.period, $0.clock) }
         var elapsed = plays.filter { Self.period(in: $0.0) == 3 }.compactMap { Self.clock(in: $0.1) }
+        if let progress, progress.period == 3 { elapsed.append(progress.seconds) }
         if let shown, shown.period == 3, let clockCountsDown {
             elapsed.append(clockCountsDown ? 17 * 60 - shown.seconds : shown.seconds)
         }

@@ -374,8 +374,14 @@ enum SportsEngineParser {
             }
         }
 
+        // Live games are only labeled "In Progress"; say which period when the box score tells us.
+        let progress = status == .live && GameAlertTracker.period(in: statusText) == nil
+            && !statusText.lowercased().contains("intermission")
+            ? GameProgress(awayGoalies: goalies[safe: 0] ?? [], homeGoalies: goalies[safe: 1] ?? [], shots: shots, goals: periods)
+            : nil
+
         let game = RawGame(id: id, away: away, home: home, awayScore: awayScore, homeScore: homeScore,
-                           status: status, statusText: statusText,
+                           status: status, statusText: progress?.text ?? statusText,
                            startTime: day.flatMap { startTime(barStatus, on: $0) }, venue: venue)
 
         return RawGameDetail(

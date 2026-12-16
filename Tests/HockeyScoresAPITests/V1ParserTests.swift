@@ -69,6 +69,15 @@ struct V1ParserTests {
         #expect(d.homeBox.skaters.count == 15)
     }
 
+    /// Captured during the first intermission on 2026-12-15.
+    @Test("Live box score: says which period, since the page only says In Progress")
+    func liveBoxScore() throws {
+        let d = try SportsEngineParser.parseGame(html: fixture("se-game-live-45926111"), id: "45926111")
+        #expect(d.game.status == .live)
+        #expect(d.game.statusText == "End of 1st")
+        #expect(d.game.awayScore == 1 && d.game.homeScore == 1)
+    }
+
     @Test("Box score: NO SCORE filler rows aren't goals")
     func noScoreRows() throws {
         func row(_ clock: String, _ team: String, _ details: String) -> String {
