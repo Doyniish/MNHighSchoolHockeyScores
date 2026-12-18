@@ -168,8 +168,9 @@ fly secrets set \
   APNS_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
 ```
 
-Use `APNS_ENV=production` for TestFlight and App Store builds, and `development` for builds you
-run from Xcode. Never commit the `.p8` file (it's in `.gitignore` and `.dockerignore`).
+The app tells the server which of Apple's push services its build uses (development when run from Xcode,
+production from TestFlight or the App Store), so both kinds of build work at once. `APNS_ENV` is only the default
+for older app versions that don't say. The key must be allowed to use both environments. Never commit the `.p8` file (it's in `.gitignore` and `.dockerignore`).
 
 ### Later deploys
 

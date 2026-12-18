@@ -58,7 +58,7 @@ export APNS_KEY_ID=ABC123DEFG          # the key's ID
 export APNS_TEAM_ID=XYZ987TEAM          # your Apple Developer team ID
 export APNS_TOPIC=com.barnburnerhockey.app    # the app's bundle ID
 export APNS_PRIVATE_KEY_PATH=/path/to/AuthKey_ABC123DEFG.p8
-export APNS_ENV=development             # "production" for TestFlight/App Store builds
+export APNS_ENV=development             # only for old app versions; current ones say which service they use
 ```
 
 Live Activities can't download images, so the app saves team logos to the App Group and the widget reads them

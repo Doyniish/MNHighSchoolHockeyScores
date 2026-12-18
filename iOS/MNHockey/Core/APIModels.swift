@@ -178,11 +178,13 @@ struct DeviceRegistration: Codable, Sendable {
     let puckDropAlerts: Bool
     let closeGameAlerts: Bool
     let overtimeAlerts: Bool
+    var pushEnvironment = PushEnvironment.current
 }
 
 struct LiveActivityRegistration: Codable, Sendable {
     let gameId: String
     let pushToken: String
+    var pushEnvironment = PushEnvironment.current
 }
 
 // MARK: - Date helpers (Minnesota time)

@@ -18,6 +18,7 @@ actor DeviceStore {
         var autoStarted: Set<String> = []                        // "installationId:gameId"
         // Optional so store files written before this existed still load.
         var sentAlerts: Set<String>?                             // "gameId:kind"
+        var activityEnvironments: [String: PushEnvironment]?     // activity push token → push service
     }
 
     private var state = Snapshot()
@@ -36,17 +37,26 @@ actor DeviceStore {
     func register(_ r: DeviceRegistration) { state.devices[r.installationId] = r; save() }
     func unregister(_ installationId: String) { state.devices[installationId] = nil; save() }
 
-    func addActivity(gameId: String, token: String) {
-        state.activities[gameId, default: []].insert(token); save()
+    func addActivity(gameId: String, token: String, environment: PushEnvironment?) {
+        state.activities[gameId, default: []].insert(token)
+        state.activityEnvironments = state.activityEnvironments ?? [:]
+        state.activityEnvironments![token] = environment
+        save()
     }
     func removeActivity(gameId: String, token: String) {
         state.activities[gameId]?.remove(token)
+        state.activityEnvironments?[token] = nil
         if state.activities[gameId]?.isEmpty == true { state.activities[gameId] = nil }
         save()
     }
-    func endActivities(gameId: String) { state.activities[gameId] = nil; save() }
+    func endActivities(gameId: String) {
+        for token in state.activities[gameId] ?? [] { state.activityEnvironments?[token] = nil }
+        state.activities[gameId] = nil
+        save()
+    }
 
     func activityTokens(gameId: String) -> Set<String> { state.activities[gameId] ?? [] }
+    func activityEnvironment(token: String) -> PushEnvironment? { state.activityEnvironments?[token] }
     func watchedGameIds() -> Set<String> { Set(state.activities.keys) }
 
     func devicesFollowing(teamIds: [String?]) -> [DeviceRegistration] {
@@ -70,6 +80,7 @@ actor DeviceStore {
 
     /// Drop a token APNs told us is dead, wherever it appears.
     func purge(token: String) {
+        state.activityEnvironments?[token] = nil
         for (gid, var set) in state.activities where set.contains(token) {
             set.remove(token)
             state.activities[gid] = set.isEmpty ? nil : set
@@ -99,10 +110,14 @@ actor DeviceStore {
 /// Thin wrapper over VaporAPNS. Disabled (logs only) unless these env vars are set:
 ///   APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC (app bundle id),
 ///   APNS_PRIVATE_KEY (contents of the .p8) or APNS_PRIVATE_KEY_PATH, APNS_ENV=development|production
+///
+/// Connects to both of Apple's push services and sends each token to the one its app build registered with.
+/// `APNS_ENV` only decides for app versions that don't say.
 struct PushService: Sendable {
     let app: Application
     let topic: String?
     let enabled: Bool
+    var defaultEnvironment = PushEnvironment.development
 
     static func configure(_ app: Application) -> PushService {
         guard let keyId = Environment.get("APNS_KEY_ID"),
@@ -117,21 +132,30 @@ struct PushService: Sendable {
             app.logger.error("APNs private key missing or invalid — pushes disabled.")
             return PushService(app: app, topic: topic, enabled: false)
         }
-        let isProduction = Vapor.Environment.get("APNS_ENV") == "production"
-        let env: APNSEnvironment = isProduction ? APNSEnvironment.production : APNSEnvironment.development
-        let config = APNSClientConfiguration(
-            authenticationMethod: .jwt(privateKey: key, keyIdentifier: keyId, teamIdentifier: teamId),
-            environment: env
-        )
-        app.apns.containers.use(config, eventLoopGroupProvider: .shared(app.eventLoopGroup),
-                                responseDecoder: JSONDecoder(), requestEncoder: JSONEncoder(), as: .default)
-        app.logger.notice("APNs enabled (\(isProduction ? "production" : "development")) for \(topic)")
-        return PushService(app: app, topic: topic, enabled: true)
+        for (id, environment) in [(APNSContainers.ID.development, APNSEnvironment.development), (.production, .production)] {
+            let config = APNSClientConfiguration(
+                authenticationMethod: .jwt(privateKey: key, keyIdentifier: keyId, teamIdentifier: teamId),
+                environment: environment
+            )
+            app.apns.containers.use(config, eventLoopGroupProvider: .shared(app.eventLoopGroup),
+                                    responseDecoder: JSONDecoder(), requestEncoder: JSONEncoder(), as: id)
+        }
+        let fallback = Environment.get("APNS_ENV").flatMap(PushEnvironment.init(rawValue:)) ?? .development
+        app.logger.notice("APNs enabled (development + production, default \(fallback.rawValue)) for \(topic)")
+        return PushService(app: app, topic: topic, enabled: true, defaultEnvironment: fallback)
+    }
+
+    static func containerID(for environment: PushEnvironment) -> APNSContainers.ID {
+        environment == .production ? .production : .development
+    }
+
+    private func client(_ environment: PushEnvironment?) -> APNSGenericClient {
+        app.apns.client(Self.containerID(for: environment ?? defaultEnvironment))
     }
 
     /// Returns false if the token is dead and should be purged.
     @discardableResult
-    func updateActivity(token: String, state: GameActivityContentState, end: Bool, urgent: Bool) async -> Bool {
+    func updateActivity(token: String, environment: PushEnvironment?, state: GameActivityContentState, end: Bool, urgent: Bool) async -> Bool {
         guard enabled, let topic else {
             app.logger.info("[push:dry-run] activity \(end ? "end" : "update") \(token.prefix(8))… \(state.statusText) \(state.awayScore)-\(state.homeScore)")
             return true
@@ -147,13 +171,13 @@ struct PushService: Sendable {
             dismissalDate: end ? .date(Date().addingTimeInterval(20 * 60)) : .none
         )
         return await send(token: token) {
-            try await app.apns.client.sendLiveActivityNotification(notification, deviceToken: token)
+            try await client(environment).sendLiveActivityNotification(notification, deviceToken: token)
         }
     }
 
     /// Push-to-start (iOS 17.2+): starts a Live Activity on a device with no app interaction.
     @discardableResult
-    func startActivity(token: String, attributes: GameActivityAttributesPayload,
+    func startActivity(token: String, environment: PushEnvironment?, attributes: GameActivityAttributesPayload,
                        state: GameActivityContentState, title: String, body: String) async -> Bool {
         guard enabled, let topic else {
             app.logger.info("[push:dry-run] activity start \(token.prefix(8))… \(title)")
@@ -173,11 +197,11 @@ struct PushService: Sendable {
         let request = APNSRequest(message: notification, deviceToken: token, pushType: .liveactivity,
                                   expiration: notification.expiration, priority: notification.priority,
                                   apnsID: nil, topic: notification.topic, collapseID: nil)
-        return await send(token: token) { try await app.apns.client.send(request) }
+        return await send(token: token) { try await client(environment).send(request) }
     }
 
     @discardableResult
-    func alert(token: String, title: String, body: String, gameId: String) async -> Bool {
+    func alert(token: String, environment: PushEnvironment?, title: String, body: String, gameId: String) async -> Bool {
         guard enabled, let topic else {
             app.logger.info("[push:dry-run] alert \(token.prefix(8))… \(title) — \(body)")
             return true
@@ -190,7 +214,7 @@ struct PushService: Sendable {
             sound: .default, threadID: "game-\(gameId)"
         )
         return await send(token: token) {
-            try await app.apns.client.sendAlertNotification(notification, deviceToken: token)
+            try await client(environment).sendAlertNotification(notification, deviceToken: token)
         }
     }
 
@@ -207,6 +231,11 @@ struct PushService: Sendable {
             return true
         }
     }
+}
+
+private extension APNSContainers.ID {
+    static let development = APNSContainers.ID(string: "development")
+    static let production = APNSContainers.ID(string: "production")
 }
 
 // MARK: - Live poller
@@ -298,7 +327,8 @@ actor LivePoller {
             let isFinal = state.status == .final
             let scoreChanged = previous.map { ($0.awayScore, $0.homeScore) != (state.awayScore, state.homeScore) } ?? false
             for token in await devices.activityTokens(gameId: gameId) {
-                let alive = await push.updateActivity(token: token, state: state, end: isFinal, urgent: scoreChanged || isFinal)
+                let alive = await push.updateActivity(token: token, environment: await devices.activityEnvironment(token: token),
+                                                      state: state, end: isFinal, urgent: scoreChanged || isFinal)
                 if !alive { await devices.purge(token: token) }
             }
             if isFinal { await devices.endActivities(gameId: gameId) }
@@ -319,7 +349,7 @@ actor LivePoller {
                     awayAbbreviation: s.away.abbreviation, homeAbbreviation: s.home.abbreviation,
                     awayColor: s.away.color ?? "#3A3A3C", homeColor: s.home.color ?? "#3A3A3C", venue: s.venue,
                     awayLogoURL: s.away.logoURL, homeLogoURL: s.home.logoURL)
-                announcedStart = await push.startActivity(token: t, attributes: attrs, state: state,
+                announcedStart = await push.startActivity(token: t, environment: d.pushEnvironment, attributes: attrs, state: state,
                                                           title: "\(s.away.name) at \(s.home.name)",
                                                           body: "Puck drop! Follow live.")
                 if !announcedStart { await devices.purge(token: t) }
@@ -328,7 +358,7 @@ actor LivePoller {
             for alert in alerts where d.wants(alert.kind) {
                 // The Live Activity that just started already said "Puck drop!"
                 if alert.kind == .puckDrop, announcedStart { continue }
-                if !(await push.alert(token: token, title: alert.title, body: alert.body, gameId: gameId)) {
+                if !(await push.alert(token: token, environment: d.pushEnvironment, title: alert.title, body: alert.body, gameId: gameId)) {
                     await devices.purge(token: token)
                     break
                 }

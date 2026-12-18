@@ -83,7 +83,8 @@ struct V1Controller: RouteCollection {
             let reg = try req.content.decode(LiveActivityRegistration.self)
             try validateToken(reg.pushToken)
             guard reg.gameId.allSatisfy(\.isNumber) else { throw Abort(.badRequest) }
-            await req.application.live.devices.addActivity(gameId: reg.gameId, token: reg.pushToken)
+            await req.application.live.devices.addActivity(
+                gameId: reg.gameId, token: reg.pushToken, environment: reg.pushEnvironment)
             return .noContent
         }
 

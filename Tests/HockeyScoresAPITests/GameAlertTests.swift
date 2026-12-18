@@ -153,4 +153,24 @@ struct GameAlertTests {
         #expect(d.deviceToken == nil && d.pushToStartToken == "bb")
         #expect(d.wants(.closeGame) && !d.wants(.puckDrop))
     }
+
+    @Test("Device store remembers which push service each token uses")
+    func pushEnvironments() async throws {
+        let path = FileManager.default.temporaryDirectory.appending(path: "devices-\(UUID()).json").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let store = DeviceStore(path: path, logger: Logger(label: "test"))
+        await store.addActivity(gameId: "1", token: "aa", environment: .production)
+        await store.addActivity(gameId: "1", token: "bb", environment: .development)
+        await store.addActivity(gameId: "1", token: "cc", environment: nil)  // older app version
+        let json = #"{"installationId":"x","favoriteTeamIds":["h"],"pushEnvironment":"production"}"#
+        await store.register(try JSONDecoder().decode(DeviceRegistration.self, from: Data(json.utf8)))
+
+        let reloaded = DeviceStore(path: path, logger: Logger(label: "test"))
+        #expect(await reloaded.activityEnvironment(token: "aa") == .production)
+        #expect(await reloaded.activityEnvironment(token: "bb") == .development)
+        #expect(await reloaded.activityEnvironment(token: "cc") == nil)
+        #expect(await reloaded.devicesFollowing(teamIds: ["h"]).first?.pushEnvironment == .production)
+        await reloaded.endActivities(gameId: "1")
+        #expect(await reloaded.activityEnvironment(token: "aa") == nil)
+    }
 }
